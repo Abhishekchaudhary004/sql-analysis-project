@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SQL Data Analysis</title>
+<style>
+body{margin:0;font-family:Segoe UI,system-ui,sans-serif;background:#f0f3f2;color:#14252a}
+header{background:#0f4c5c;color:#fff;padding:18px 4vw}h1{margin:0;font-size:1.5rem}
+main{padding:18px 4vw}nav{display:flex;flex-wrap:wrap;gap:8px}
+button{padding:9px 12px;border:1px solid #0f4c5c;background:#fff;border-radius:6px;cursor:pointer;color:inherit}
+button[aria-pressed=true]{background:#0f4c5c;color:#fff}
+.kpis{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:14px}.kpis div{background:#fff;padding:14px 20px;border-radius:8px;text-transform:capitalize}.kpis b{display:block;font-size:1.7rem}
+pre{background:#10242b;color:#d8f1ea;padding:14px;border-radius:8px;overflow-x:auto}
+.wrap{overflow:auto;max-height:65vh;background:#fff;border-radius:8px}table{border-collapse:collapse;width:100%}
+td,th{padding:8px 12px;text-align:left;border-bottom:1px solid #e1e8e6}th{position:sticky;top:0;background:#dcebe7}
+</style></head><body>
+<header><h1>SQL Data Analysis Project</h1>MySQL-style SQL: JOINs, Aggregations, Subqueries and Window Functions on demo sales data</header>
+<main><div class="kpis" id="kpis"></div><nav id="nav"></nav><h2 id="title"></h2>
+<p id="count"></p><details open><summary>Show SQL query</summary><pre id="sql"></pre></details>
+<p><button id="csv">Download CSV</button></p><div class="wrap"><table id="table"></table></div></main>
+<script>
+const $=id=>document.getElementById(id);let rows=[];
+function el(tag,text,parent){const e=document.createElement(tag);e.textContent=text;parent.append(e);return e}
+async function api(u){const r=await fetch(u),j=await r.json();if(!r.ok)throw new Error(j.detail);return j}
+async function show(n){
+ [...$("nav").children].forEach((b,i)=>b.setAttribute("aria-pressed",i+1===n));
+ try{const d=await api("/api/queries/"+n);rows=d.rows;$("title").textContent=d.title;$("sql").textContent=d.sql;
+  $("count").textContent=rows.length+" rows returned";const t=$("table");t.replaceChildren();if(!rows.length)return;
+  const h=el("tr","",t);Object.keys(rows[0]).forEach(k=>el("th",k,h));
+  rows.forEach(r=>{const tr=el("tr","",t);Object.values(r).forEach(v=>el("td",v??"-",tr))});
+ }catch(e){$("title").textContent=e.message}
+}
+$("csv").onclick=()=>{if(!rows.length)return;
+ const csv=[Object.keys(rows[0]),...rows.map(Object.values)].map(r=>r.map(v=>`"${String(v??"").replaceAll('"','""')}"`).join(",")).join("\n");
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download="report.csv";a.click()};
+(async()=>{$("title").textContent="Loading. The first load can take a minute.";try{
+ const titles=await api("/api/queries");
+ const k=(await api("/api/queries/0")).rows[0];
+ Object.entries(k).forEach(([name,v])=>{const d=el("div",name.replaceAll("_"," "),$("kpis"));el("b",Number(v).toLocaleString("en-IN"),d)});
+ titles.slice(1).forEach((t,i)=>{el("button",t.replace(" | ",": ").split(" (")[0],$("nav")).onclick=()=>show(i+1)});
+ show(titles.length-1);
+}catch(e){$("title").textContent=e.message}})();
+</script></body></html>
